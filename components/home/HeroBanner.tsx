@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import axios from "axios";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "../../components/navbar/Navbar";
@@ -208,6 +209,7 @@ function ProductTile({
   return (
     <Link
       href={href ?? productHref(slug)}
+      prefetch={false}
       className="group flex w-full flex-col text-left"
       aria-label={`View ${label}`}
     >
@@ -518,9 +520,9 @@ export default function HeroBanner() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/homepage")
-      .then((r) => r.json())
-      .then(({ panelMap = {}, productMap = {} }) => {
+    axios.get("/api/homepage")
+      .then((res) => {
+        const { panelMap = {}, productMap = {} } = res.data;
         const categoryPanels = panelMap as Record<string, HomepageCategory[]>;
         const productPanels = productMap as Record<string, HomepageProduct[]>;
         // Map panelMap → PANELS shape

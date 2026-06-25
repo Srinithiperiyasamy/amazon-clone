@@ -1,11 +1,28 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import axios from "axios";
 import { ChevronDown, Star } from "lucide-react";
 import Navbar from "@/components/navbar/Navbar";
 import Footer from "@/components/footer/Footer";
-import { prisma } from "@/lib/prisma";
 
-export const dynamic = "force-dynamic";
+type ProductType = {
+  id: string;
+  label: string;
+  slug: string;
+  image: string;
+  price: number | null;
+  mrp: number | null;
+};
+
+type CategoryType = {
+  id: string;
+  name: string;
+  slug: string;
+  product: ProductType[];
+};
 
 function formatRupees(value: number | null | undefined) {
   return typeof value === "number" ? `₹${value.toLocaleString("en-IN")}` : "";
@@ -20,26 +37,65 @@ function ratingFor(index: number) {
   return (3.7 + (index % 6) / 10).toFixed(1);
 }
 
-export default async function CategoryPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
-  const { slug } = await params;
-  const category = await prisma.category.findUnique({
-    where: { slug },
-    include: {
-      products: {
-        orderBy: { id: "asc" },
-      },
-    },
-  });
+export default function CategoryPage() {
+  const params = useParams();
+  const slug = params?.slug as string;
 
-  if (!category) notFound();
+  const [category, setCategory] = useState<CategoryType | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    if (!slug) return;
+
+    async function fetchCategory() {
+      try {
+        setLoading(true);
+        setError(false);
+        const res = await axios.get(`/api/categories/${slug}`);
+        setCategory(res.data);
+      } catch (err) {
+        console.error("Failed to fetch category:", err);
+        setError(true);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchCategory();
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <>
+        <Navbar />
+        <main className="min-h-screen bg-white text-stone-950 flex items-center justify-center">
+          <p className="text-lg">Loading category...</p>
+        </main>
+        <Footer />
+      </>
+    );
+  }
+
+  if (error || !category) {
+    return (
+      <>
+        <Navbar />
+        <main className="min-h-screen bg-white text-stone-950 flex flex-col items-center justify-center p-6">
+          <h1 className="text-2xl font-bold">Category Not Found</h1>
+          <p className="mt-2 text-stone-600">The category you are looking for does not exist.</p>
+          <Link href="/" className="mt-4 text-[#007185] hover:underline">
+            Back to homepage
+          </Link>
+        </main>
+        <Footer />
+      </>
+    );
+  }
 
   const brands = Array.from(
     new Set(
-      category.products
+      category.product
         .map((product) => product.label.split(" ")[0])
         .filter(Boolean),
     ),
@@ -64,7 +120,7 @@ export default async function CategoryPage({
         </div>
 
         <div className="flex items-center justify-between border-b border-stone-300 px-3 py-2 text-sm">
-          <span>{category.products.length} results</span>
+          <span>{category.product.length} results</span>
           <button
             type="button"
             className="flex items-center gap-1 rounded-lg border border-stone-400 px-3 py-1 text-xs"
@@ -125,7 +181,7 @@ export default async function CategoryPage({
               Check each product page for other buying options.
             </p>
 
-            {category.products.length === 0 ? (
+            {category.product.length === 0 ? (
               <div className="mt-8 rounded border border-stone-200 p-8 text-center">
                 <p className="font-semibold">No products found for {category.name}.</p>
                 <p className="mt-1 text-sm text-stone-600">
@@ -134,12 +190,13 @@ export default async function CategoryPage({
               </div>
             ) : (
               <div className="mt-2 grid grid-cols-1 gap-px sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {category.products.map((product, index) => {
+                {category.product.map((product, index) => {
                   const off = discount(product.price, product.mrp);
                   return (
                     <Link
                       key={product.id}
                       href={`/product/${product.slug}`}
+                      prefetch={false}
                       className="group border border-stone-100 p-3 hover:shadow-sm"
                     >
                       <div className="flex h-[240px] items-center justify-center bg-stone-50">

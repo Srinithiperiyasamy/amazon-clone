@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/db";
+import { db } from "@/lib/db";
 import { generateOtp, sendOtp } from "@/lib/otp";
+
+export async function GET(req: NextRequest) {
+  return NextResponse.redirect(new URL("/ap/register", req.url));
+}
 
 export async function POST(req: NextRequest) {
   const { identity, mobile, name, password, forceMobile } = await req.json();
@@ -19,11 +23,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const existingMobileUser = await prisma.user.findFirst({
-    where: {
-      mobile: mobile,
-    },
-  });
+  const [existingRows] = await db.execute("SELECT * FROM user WHERE mobile = ? LIMIT 1", [mobile]);
+  const existingMobileUser = (existingRows as any[])[0];
 
   // Someone already verified with this mobile number — show the conflict screen
   // unless the user has explicitly confirmed they want to take it over.
@@ -39,33 +40,30 @@ export async function POST(req: NextRequest) {
 
   if (existingMobileUser && forceMobile) {
     // Detach the number from the old account so it can be reused.
-    await prisma.user.update({
-  where: { id: existingMobileUser.id },
-  data: { mobile: null },
-});
+    await db.execute("UPDATE user SET mobile = NULL, updatedAt = NOW() WHERE id = ?", [existingMobileUser.id]);
   }
 
-  const pendingUser = await prisma.user.upsert({
-    where: { mobile: mobile },
-    update: {
-          name,
-          mobile: mobile,
-          password: hashed,
-          otp,
-          otpExpiresAt,
-          isVerified: false,
-          email: emailToAttach,
-},
-    create: {
-         mobile: mobile,
-         name,
-         password: hashed,
-         otp,
-         otpExpiresAt,
-         isVerified: false,
-         email: emailToAttach,
-},
-  });
+  const [pendingRows] = await db.execute("SELECT id FROM user WHERE mobile = ? LIMIT 1", [mobile]);
+  const pendingUser = (pendingRows as any[])[0] ?? { id: crypto.randomUUID() };
+
+  if ((pendingRows as any[]).length > 0) {
+    await db.execute(
+      `
+      UPDATE user
+      SET name = ?, mobile = ?, password = ?, otp = ?, otpExpiresAt = ?, isVerified = false, email = ?, updatedAt = NOW()
+      WHERE id = ?
+      `,
+      [name, mobile, hashed, otp, otpExpiresAt, emailToAttach ?? null, pendingUser.id],
+    );
+  } else {
+    await db.execute(
+      `
+      INSERT INTO user (id, name, email, password, isVerified, mobile, otp, otpExpiresAt)
+      VALUES (?, ?, ?, ?, false, ?, ?, ?)
+      `,
+      [pendingUser.id, name, emailToAttach ?? null, hashed, mobile, otp, otpExpiresAt],
+    );
+  }
 
   await sendOtp(mobile, otp, "whatsapp");
 

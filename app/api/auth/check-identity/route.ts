@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { db } from '@/lib/db';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -13,9 +13,11 @@ export async function POST(req: NextRequest) {
   const isEmail = EMAIL_RE.test(identity);
   const type = isEmail ? 'email' : 'mobile';
 
-  const user = await prisma.user.findFirst({
-    where: isEmail ? { email: identity.toLowerCase() } : { mobile: identity },
-  });
+  const [rows] = await db.execute(
+    `SELECT id, isVerified FROM user WHERE ${isEmail ? 'email' : 'mobile'} = ? LIMIT 1`,
+    [isEmail ? identity.toLowerCase() : identity],
+  );
+  const user = (rows as any[])[0];
 
   return NextResponse.json({
     exists: !!user && user.isVerified,

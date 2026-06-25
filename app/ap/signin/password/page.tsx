@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 
-export default function PasswordPage() {
+function PasswordForm() {
   const params = useSearchParams();
   const identity = params.get('identity') || '';
   const [password, setPassword] = useState('');
@@ -80,5 +80,13 @@ export default function PasswordPage() {
         </button>
       </div>
     </div>
+  );
+}
+
+export default function PasswordPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center">Loading...</div>}>
+      <PasswordForm />
+    </Suspense>
   );
 }

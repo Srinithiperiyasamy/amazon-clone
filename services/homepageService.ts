@@ -1,21 +1,24 @@
-import { prisma } from '@/lib/prisma';
+import { db } from '@/lib/db';
 
 export async function getHomepageData() {
   const [categories, products] = await Promise.all([
-    prisma.category.findMany({ orderBy: { id: 'asc' } }),
-    prisma.product.findMany({ orderBy: { id: 'asc' } }),
+    db.execute('SELECT * FROM category ORDER BY id ASC'),
+    db.execute('SELECT * FROM product ORDER BY id ASC'),
   ]);
 
+  const categoryRows = categories[0] as any[];
+  const productRows = products[0] as any[];
+
   // Group categories into panels (4 per panel)
-  const panelMap: Record<string, typeof categories> = {};
-  for (const cat of categories) {
+  const panelMap: Record<string, typeof categoryRows> = {};
+  for (const cat of categoryRows) {
     if (!panelMap[cat.panel]) panelMap[cat.panel] = [];
     panelMap[cat.panel].push(cat);
   }
 
   // Group products by panel
-  const productMap: Record<string, typeof products> = {};
-  for (const p of products) {
+  const productMap: Record<string, typeof productRows> = {};
+  for (const p of productRows) {
     if (!productMap[p.panel]) productMap[p.panel] = [];
     productMap[p.panel].push(p);
   }

@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle } from 'lucide-react';
 
-export default function RegisterPage() {
+function RegisterForm() {
   const params = useSearchParams();
   const identity = params.get('identity') || '';
   const [mobile, setMobile] = useState('');
@@ -130,5 +130,13 @@ export default function RegisterPage() {
         <a href="/ap/signin" className="text-xs text-[#007185] hover:underline">Sign in instead</a>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center">Loading...</div>}>
+      <RegisterForm />
+    </Suspense>
   );
 }

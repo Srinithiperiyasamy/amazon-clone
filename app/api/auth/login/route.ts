@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { prisma } from '@/lib/db';
+import { db } from '@/lib/db';
 import { signToken } from '@/lib/auth';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -14,9 +14,11 @@ export async function POST(req: NextRequest) {
 
   const isEmail = EMAIL_RE.test(identity);
 
-  const user = await prisma.user.findFirst({
-    where: isEmail ? { email: identity.toLowerCase() } : { mobile: identity },
-  });
+  const [rows] = await db.execute(
+    `SELECT * FROM user WHERE ${isEmail ? 'email' : 'mobile'} = ? LIMIT 1`,
+    [isEmail ? identity.toLowerCase() : identity],
+  );
+  const user = (rows as any[])[0];
 
   if (!user || !user.isVerified) {
     return NextResponse.json({ error: 'No account found for that email or mobile number' }, { status: 404 });

@@ -1,11 +1,29 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import axios from "axios";
 import { ChevronRight, MapPin, Star } from "lucide-react";
 import Navbar from "@/components/navbar/Navbar";
 import Footer from "@/components/footer/Footer";
-import { prisma } from "@/lib/prisma";
+import AddToCartClient from "./AddToCartClient";
 
-export const dynamic = "force-dynamic";
+type CategoryType = {
+  name: string;
+  slug: string;
+};
+
+type ProductType = {
+  id: string;
+  label: string;
+  slug: string;
+  image: string;
+  price: number | null;
+  mrp: number | null;
+  panel?: string | null;
+  category?: CategoryType | null;
+};
 
 function formatRupees(value: number | null | undefined) {
   return typeof value === "number" ? `₹${value.toLocaleString("en-IN")}` : "";
@@ -16,23 +34,81 @@ function discount(price: number | null, mrp: number | null) {
   return Math.round(((mrp - price) / mrp) * 100);
 }
 
-export default async function ProductPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
-  const { slug } = await params;
-  const product = await prisma.product.findUnique({
-    where: { slug },
-    include: { category: true },
-  });
+export default function ProductPage() {
+  const params = useParams();
+  const slug = params?.slug as string;
 
-  if (!product) notFound();
+  const [product, setProduct] = useState<ProductType | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    if (!slug) return;
+    
+    async function fetchProduct() {
+      try {
+        setLoading(true);
+        setError(false);
+        const res = await axios.get(`/api/products/${slug}`);
+        setProduct(res.data);
+      } catch (err) {
+        console.error("Failed to fetch product:", err);
+        setError(true);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchProduct();
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <>
+        <Navbar />
+        <main className="min-h-screen bg-white">
+          <div className="mx-auto grid max-w-6xl gap-8 px-6 py-8 md:grid-cols-[minmax(280px,420px)_1fr]">
+            <div className="min-h-[360px] border border-stone-200 bg-stone-100 animate-pulse" />
+            <div className="py-2">
+              <div className="mb-4 h-4 w-28 rounded bg-stone-100 animate-pulse" />
+              <div className="h-8 w-3/4 rounded bg-stone-100 animate-pulse" />
+              <div className="mt-3 h-4 w-full rounded bg-stone-100 animate-pulse" />
+              <div className="mt-2 h-4 w-2/3 rounded bg-stone-100 animate-pulse" />
+              <div className="mt-6 h-10 w-40 rounded bg-stone-100 animate-pulse" />
+              <div className="mt-8 h-28 max-w-sm rounded border border-stone-200 bg-stone-50 animate-pulse" />
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </>
+    );
+  }
+
+  if (error || !product) {
+    return (
+      <>
+        <Navbar />
+        <main className="min-h-screen bg-white text-stone-950 flex flex-col items-center justify-center p-6">
+          <h1 className="text-2xl font-bold">Product Not Found</h1>
+          <p className="mt-2 text-stone-600">The product you are looking for does not exist.</p>
+          <Link href="/" className="mt-4 text-[#007185] hover:underline">
+            Back to homepage
+          </Link>
+        </main>
+        <Footer />
+      </>
+    );
+  }
 
   const off = discount(product.price, product.mrp);
   const categoryName = product.category?.name ?? product.panel;
   const categorySlug = product.category?.slug;
-  const thumbnails = [product.image, product.image, product.image, product.image];
+  const thumbnails = [
+    product.image,
+    product.image,
+    product.image,
+    product.image,
+  ];
 
   return (
     <>
@@ -40,13 +116,14 @@ export default async function ProductPage({
       <main className="min-h-screen bg-white text-stone-950">
         <div className="mx-auto max-w-[1500px] px-6 py-6">
           <nav className="mb-6 flex flex-wrap items-center gap-1 text-xs text-stone-600">
-            <Link href="/" className="hover:text-[#c7511f] hover:underline">
+            <Link href="/" prefetch={false} className="hover:text-[#c7511f] hover:underline">
               Home &amp; Kitchen
             </Link>
             <ChevronRight size={12} />
             {categorySlug ? (
               <Link
                 href={`/category/${categorySlug}`}
+                prefetch={false}
                 className="hover:text-[#c7511f] hover:underline"
               >
                 {categoryName}
@@ -178,7 +255,9 @@ export default async function ProductPage({
                   <span>
                     <span className="block font-bold">Without Exchange</span>
                     <span className="font-bold text-[#b12704]">
-                      {product.price ? formatRupees(product.price) : "See price"}
+                      {product.price
+                        ? formatRupees(product.price)
+                        : "See price"}
                     </span>
                   </span>
                   <span className="h-4 w-4 rounded-full border-4 border-[#007185]" />
@@ -192,23 +271,14 @@ export default async function ProductPage({
                 Delivering to Madurai 625016 - Update location
               </p>
               <p className="mt-4 text-lg text-[#007600]">In stock</p>
-              <select className="mt-3 w-full rounded border border-stone-400 px-3 py-2">
-                <option>Quantity: 1</option>
-                <option>Quantity: 2</option>
-                <option>Quantity: 3</option>
-              </select>
-              <button
-                type="button"
-                className="mt-3 w-full rounded-full bg-[#ffd814] py-2 hover:bg-[#f7ca00]"
-              >
-                Add to cart
-              </button>
-              <button
-                type="button"
-                className="mt-2 w-full rounded-full bg-[#ffa41c] py-2 hover:bg-[#fa8900]"
+              <AddToCartClient productId={product.id} />
+              <Link
+                href={`/buy-now/${product.slug}`}
+                prefetch={false}
+                className="mt-2 block w-full rounded-full bg-[#ffa41c] py-2 text-center hover:bg-[#fa8900]"
               >
                 Buy Now
-              </button>
+              </Link>
               <dl className="mt-4 grid grid-cols-[70px_1fr] gap-y-2 text-xs">
                 <dt className="text-stone-600">Ships from</dt>
                 <dd>Amazon</dd>

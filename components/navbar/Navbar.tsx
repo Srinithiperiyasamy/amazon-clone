@@ -10,6 +10,7 @@ import {
 import { useLocation } from '@/contexts/LocationContext';
 import { useAuth } from '@/contexts/AuthContext';
 import LocationModal from '@/components/LocationModal/LocationModal';
+import { useCartStore } from '@/store/cartStore';
 
 // ─── Nav Links ────────────────────────────────────────────────────────────────
 const NAV_LINKS = [
@@ -112,21 +113,24 @@ function AccountDropdown({
   onManageProfiles?: () => void;
 }) {
   return (
-     <div className="absolute right-0 top-[42px] z-50 w-[500px] bg-white border border-stone-200 shadow-2xl">
+    <div className="absolute right-0 top-full z-[10000] mt-2 w-[500px] rounded-md border border-stone-200 bg-white shadow-[0_4px_16px_rgba(0,0,0,0.22)]">
+      <div className="absolute -top-2 right-12 h-4 w-24" />
+      <div className="absolute -top-[7px] right-[54px] h-3.5 w-3.5 rotate-45 border-l border-t border-stone-200 bg-white" />
       
-      <div className="absolute -top-[6px] right-[40px] h-3 w-3 rotate-45 border-l border-t border-stone-200 bg-white" />
+      {/* Profile Selection Section - Always show for logged in users */}
       {loggedIn && (
-        <div className="flex items-center justify-between bg-[#f0f2f2] px-6 py-3 border-b border-stone-200">
-          <span className="text-[13px] text-stone-800">Who is shopping? Select a profile.</span>
+        <div className="mx-6 mt-3 flex items-center justify-between rounded-md bg-[#eef6f6] px-5 py-3">
+          <span className="text-[13px] text-stone-800 font-medium">Who is shopping? Select a profile.</span>
           <button type="button" onClick={onManageProfiles} className="flex items-center gap-0.5 text-[13px] font-medium text-[#007185] hover:text-[#c7511f] hover:underline">
-            Manage Profiles <ChevronRight size={14} />
+            Manage Profiles <ChevronRight size={16} />
           </button>
         </div>
       )}
-      <div className="pt-4 pb-5 px-6">
+      
+      <div className="px-6 py-5">
         {!loggedIn && (
           <>
-            <button onClick={onSignIn} className="w-full rounded-sm bg-[#febd69] hover:bg-[#f3a847] transition-colors py-1.5 text-[13px] font-semibold text-stone-900 mb-1">
+            <button onClick={onSignIn} className="w-full rounded-sm bg-[#febd69] hover:bg-[#f3a847] transition-colors py-2 text-[13px] font-semibold text-stone-900 mb-2">
               Sign in
             </button>
             <p className="text-center text-[12px] text-stone-600 mb-4">
@@ -136,24 +140,24 @@ function AccountDropdown({
             <hr className="border-stone-200 mb-4" />
           </>
         )}
-        <div className="grid grid-cols-2 gap-x-6">
+        <div className="grid grid-cols-[1fr_1.08fr] gap-x-9 gap-y-3">
           <div>
-            <p className="text-[13px] font-bold text-stone-900 mb-2">Your Lists</p>
-            <ul className="space-y-1.5">
+            <p className="text-[13px] font-bold text-stone-900 mb-3">Your Lists</p>
+            <ul className="space-y-2">
               {YOUR_LISTS.map(item => (
                 <li key={item}><a href="#" className="text-[13px] text-[#007185] hover:text-[#c7511f] hover:underline">{item}</a></li>
               ))}
             </ul>
           </div>
-          <div>
-            <p className="text-[13px] font-bold text-stone-900 mb-2">Your Account</p>
+          <div className="border-l border-stone-200 pl-8">
+            <p className="text-[13px] font-bold text-stone-900 mb-3">Your Account</p>
             {loggedIn && (
-              <ul className="space-y-1.5 mb-3">
+              <ul className="space-y-2 mb-4">
                 <li><button type="button" onClick={onSwitchAccounts} className="text-[13px] text-[#007185] hover:text-[#c7511f] hover:underline">Switch Accounts</button></li>
                 <li><button type="button" onClick={onSignOut} className="text-[13px] text-[#007185] hover:text-[#c7511f] hover:underline">Sign Out</button></li>
               </ul>
             )}
-            <ul className="space-y-1.5">
+            <ul className="space-y-2">
               {YOUR_ACCOUNT.map(item => (
                 <li key={item}><a href="#" className="text-[13px] text-[#007185] hover:text-[#c7511f] hover:underline">{item}</a></li>
               ))}
@@ -362,7 +366,8 @@ function AllMenuSidebar({ open, onClose, userName }: { open: boolean; onClose: (
 
 // ─── Main Navbar ──────────────────────────────────────────────────────────────
 export default function Navbar() {
-  const [cartCount] = useState(0);
+  const { items, fetchCart, getCartCount } = useCartStore();
+  const cartCount = getCartCount();
   const [showLang, setShowLang] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
   const [showAllMenu, setShowAllMenu] = useState(false);
@@ -371,6 +376,12 @@ export default function Navbar() {
 
   const { location, openModal } = useLocation();
   const { user, logout } = useAuth();
+
+  useEffect(() => {
+    if (user) {
+      fetchCart();
+    }
+  }, [user, fetchCart]);
 
   const handleSignIn = () => { setShowAccount(false); router.push('/ap/signin'); };
   const handleSignOut = async () => { setShowAccount(false); await logout(); router.refresh(); };
@@ -449,6 +460,14 @@ export default function Navbar() {
           >
             <button
               type="button"
+              onClick={() => {
+                if (!user) {
+                  setShowAccount(false);
+                  router.push('/ap/signin');
+                } else {
+                  router.push('/account');
+                }
+              }}
               className={`flex flex-col rounded border px-2 py-1 leading-tight shrink-0 text-left transition-colors ${showAccount ? 'border-white' : 'border-transparent'}`}
             >
               <span className="text-[11px] text-[#ccc]">{user ? `Hello, ${user.name || 'there'}` : 'Hello, sign in'}</span>
@@ -466,13 +485,13 @@ export default function Navbar() {
           </div>
 
           {/* Returns & Orders */}
-          <Link href="#" className="hidden lg:flex flex-col rounded border border-transparent px-2 py-1 leading-tight hover:border-white shrink-0 ml-1">
+          <Link href="/orders" className="hidden lg:flex flex-col rounded border border-transparent px-2 py-1 leading-tight hover:border-white shrink-0 ml-1">
             <span className="text-[11px] text-[#ccc]">Returns</span>
             <span className="text-[13px] font-bold">&amp; Orders</span>
           </Link>
 
           {/* Cart */}
-          <button type="button" className="flex items-center gap-1 rounded border border-transparent px-2 py-1 hover:border-white shrink-0 ml-1">
+          <Link href="/cart" className="flex items-center gap-1 rounded border border-transparent px-2 py-1 hover:border-white shrink-0 ml-1">
             <span className="relative">
               <ShoppingCart size={30} />
               <span className="absolute -top-1 left-[14px] min-w-[18px] text-center rounded-full bg-[#f08804] px-[3px] text-[12px] font-bold text-[#131921] leading-[18px]">
@@ -480,7 +499,7 @@ export default function Navbar() {
               </span>
             </span>
             <span className="hidden sm:inline text-[13px] font-bold">Cart</span>
-          </button>
+          </Link>
         </div>
 
         {/* ── Row 2 — nav links ── */}
